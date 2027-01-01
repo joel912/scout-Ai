@@ -24,6 +24,7 @@ def _rule(bug) -> str | None:
 
 
 def beginner_details(bug) -> dict[str, str]:
+    logs = bug.logs or []
     rule = _rule(bug)
     if rule in RULE_GUIDANCE:
         title, explanation, fix = RULE_GUIDANCE[rule]
