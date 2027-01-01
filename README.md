@@ -1,5 +1,19 @@
 # Scout — Autonomous AI Web Testing Agent
 
+## Run Scout on your computer
+
+This starts both the Scout dashboard and browser-testing backend on your computer. It does not need a cloud backend or a payment card. You need Git, Python 3.12, and Node.js 20 or newer installed.
+
+Open PowerShell and run:
+
+```powershell
+git clone https://github.com/joel912/scout-Ai.git
+cd scout-Ai
+powershell -ExecutionPolicy Bypass -File .\start-scout.ps1
+```
+
+On the first run, the launcher installs Scout's dependencies and Chromium. It then opens the dashboard at http://127.0.0.1:5173/. Keep the computer on while using Scout.
+
 Scout explores a public website using live browser observations and a bounded action policy. It includes a FastAPI API, asynchronous Playwright workers, PostgreSQL persistence (SQLite is the local fallback), WebSocket events, and a React/TypeScript dashboard. Ollama is optional; rule-based exploration works without an LLM or paid key.
 
 ## Quick start with Docker
@@ -13,15 +27,6 @@ Install Docker Desktop, then from the project root run `docker compose up --buil
 3. Start API from `backend/`: `uvicorn app.main:app --reload`.
 4. Frontend: in another terminal `cd frontend`, run `npm install` then `npm run dev`. Open http://localhost:5173.
 
-## One-command local start (Windows)
-
-Install Python 3.12 and Node.js 20 or newer once. Then, from the project folder, run:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\start-scout.ps1
-```
-
-The launcher installs the Python, Playwright Chromium, and frontend dependencies on the first run, starts the API and dashboard locally, and opens Scout at http://127.0.0.1:5173/. Keep the computer on while using it. This local setup does not require Render or a payment card.
 
 ## What works
 
