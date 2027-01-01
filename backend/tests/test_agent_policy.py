@@ -28,5 +28,14 @@ def test_filter_input_uses_a_visible_page_label_instead_of_hiding_all_results():
         {"id": "3", "tag": "input", "type": "text", "label": "Filter examples", "text": "Type a name", "visible": True, "disabled": False},
     ]}
     candidate = safe_candidates(observation, set())[-1]
-    assert candidate["action"] == "fill"
+    assert candidate["action"] == "search"
     assert candidate["value"] == "A/B Testing"
+
+
+def test_search_without_links_gets_query_and_submits_on_enter():
+    observation = {"url": "https://example.com/", "elements": [
+        {"id": "1", "tag": "input", "type": "search", "label": "Search", "text": "", "visible": True, "disabled": False},
+    ]}
+    candidate = safe_candidates(observation, set())[0]
+    assert candidate["action"] == "search"
+    assert candidate["value"]

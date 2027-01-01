@@ -14,6 +14,9 @@ async def execute(page, selected: dict, timeout_ms: int) -> dict:
             marker = (selected.get("type", "") + selected.get("text", "")).lower()
             value = selected.get("value") or ("test@example.com" if "email" in marker else "Example test value")
             await locator.fill(value, timeout=timeout_ms)
+        elif selected["action"] == "search":
+            await locator.fill(selected.get("value") or "accessibility test", timeout=timeout_ms)
+            await locator.press("Enter", timeout=timeout_ms)
         elif selected["action"] == "select":
             options = await locator.locator("option").evaluate_all("os => os.map(o=>o.value).filter(Boolean)")
             if options:

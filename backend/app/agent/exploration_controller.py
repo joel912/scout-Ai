@@ -135,7 +135,7 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                     break
                 await control.pause.wait()
                 observation = await observe(page)
-                memory.record_page(observation["url"])
+                state_id = memory.record_page(observation["url"], observation.get("title", ""), observation.get("elements", []))
                 folder = Path("artifacts") / session_id
                 folder.mkdir(parents=True, exist_ok=True)
                 latest_shot = str(folder / "latest.png")
@@ -156,7 +156,7 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                         row.current_url = observation["url"]
                         row.pages = sorted(set((row.pages or []) + [observation["url"]]))
                         await db.commit()
-                await _emit(session_id, {"type": "observation", "url": observation["url"], "title": observation["title"], "step": step + 1, "pages": len(memory.visited)})
+                await _emit(session_id, {"type": "observation", "url": observation["url"], "title": observation["title"], "state_id": state_id, "step": step + 1, "pages": len(memory.visited), "coverage": memory.coverage})
                 impact_severity = {"critical": "critical", "serious": "high", "moderate": "medium", "minor": "low"}
                 for violation in observation.get("accessibility_violations", []):
                     if violation["id"] == "axe-scan-error":
@@ -192,6 +192,9 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                         action_ok = False
                         error_text = f"Blocked new page destination: {exc}"
                 after = await observe(page) if action_ok else before
+                next_state_id = memory.record_page(after["url"], after.get("title", ""), after.get("elements", []))
+                transition = memory.record_transition(state_id, next_state_id, selected["action"], selected.get("text") or selected["tag"])
+                await _emit(session_id, {"type": "transition", **transition, "coverage": memory.coverage})
                 verification = verify_action(before, after, action_ok)
                 memory.record_action(selected["key"])
                 async with SessionLocal() as db:

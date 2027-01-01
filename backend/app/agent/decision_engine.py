@@ -14,12 +14,14 @@ def safe_candidates(observation: dict, acted: set[str]) -> list[dict]:
         if e.get("disabled") or e.get("form_submit") or any(x in text for x in BLOCKED) or key in acted:
             continue
         if e["tag"] in {"input", "textarea"} and e.get("type") not in {"password", "file", "hidden", "submit"}:
+            is_search = any(word in (e.get("label", "") + e.get("text", "") + e.get("type", "")).lower() for word in ("search", "filter", "query"))
             value = "test@example.com" if "email" in (e.get("type", "") + e.get("label", "") + e.get("text", "")).lower() else "Example test value"
-            if any(word in (e.get("label", "") + e.get("text", "") + e.get("type", "")).lower() for word in ("search", "filter", "query")):
+            if is_search:
+                value = "accessibility test"
                 match = next((link.get("text", "") for link in observation["elements"] if link.get("tag") == "a" and link.get("href") and link["href"] != observation["url"] and link.get("text")), "")
                 if match:
                     value = match
-            out.append({**e, "key": key, "action": "fill", "value": value})
+            out.append({**e, "key": key, "action": "search" if is_search else "fill", "value": value})
         elif e["tag"] == "select":
             out.append({**e, "key": key, "action": "select"})
         elif e["tag"] in {"a", "button"} or e.get("type") in {"button", "submit"}:
@@ -37,7 +39,7 @@ def _ollama_pick(observation: dict, candidates: list[dict]) -> dict | None:
         decision = json.loads(result["message"]["content"])
         if decision.get("target") not in {c["key"] for c in candidates}:
             return None
-        if decision.get("action") not in {"click", "fill", "select"}:
+        if decision.get("action") not in {"click", "fill", "select", "search"}:
             return None
         return decision
     except Exception:
@@ -58,7 +60,7 @@ def _openai_compatible_pick(observation: dict, candidates: list[dict]) -> dict |
         with urlopen(Request(endpoint, data=body, headers=headers), timeout=5) as response:
             result = json.loads(response.read())
         decision = json.loads(result["choices"][0]["message"]["content"])
-        if decision.get("target") not in {c["key"] for c in candidates} or decision.get("action") not in {"click", "fill", "select"}:
+        if decision.get("target") not in {c["key"] for c in candidates} or decision.get("action") not in {"click", "fill", "select", "search"}:
             return None
         return decision
     except Exception:
@@ -80,6 +82,6 @@ async def decide(observation: dict, memory) -> tuple[dict | None, dict | None]:
     if selected is None:
         selected = candidates[0]
         choice = {"reasoning_summary": "Selected the next safe, unvisited visible control from the live page observation.", "action": selected["action"], "target": selected["key"], "objective": f"Explore {selected.get('text') or selected['tag']}"}
-    if selected["action"] == "fill":
+    if selected["action"] in {"fill", "search"}:
         selected["value"] = (choice or {}).get("value") or selected.get("value", "Example test value")
     return selected, {**choice, "provider": provider}

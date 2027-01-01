@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Response, WebSocket, WebSocketDisc
 from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy import select
 from app.agent.exploration_controller import controls, start_session
+from app.core.config import settings
 from app.database.db import SessionLocal
 from app.models.models import Bug, SessionSnapshot, TestSession
 from app.reporting.pdf_report import generate_pdf
@@ -94,6 +95,45 @@ async def get_bugs(session_id: str):
             data.update({"plain_title": details["title"], "plain_explanation": details["explanation"], "suggested_fix": details["fix"], "priority_label": details["priority"]})
             result.append(data)
         return result
+
+
+def _bug_signature(bug: Bug) -> tuple[str, str]:
+    from urllib.parse import urlsplit
+    parsed = urlsplit(bug.page_url)
+    return (bug.title.casefold().strip(), (parsed.netloc + parsed.path).casefold().rstrip("/"))
+
+
+@router.post("/sessions/{session_id}/rerun", response_model=SessionOut, status_code=201)
+async def rerun_session(session_id: str):
+    async with SessionLocal() as db:
+        prior = await db.get(TestSession, session_id)
+        if not prior:
+            raise HTTPException(404, "Session not found")
+        row = TestSession(target_url=prior.target_url)
+        db.add(row)
+        await db.commit()
+        await db.refresh(row)
+    start_session(row.id, row.target_url, settings.max_actions)
+    return row
+
+
+@router.get("/sessions/{session_id}/compare/{baseline_id}")
+async def compare_sessions(session_id: str, baseline_id: str):
+    async with SessionLocal() as db:
+        current = await db.get(TestSession, session_id)
+        baseline = await db.get(TestSession, baseline_id)
+        if not current or not baseline:
+            raise HTTPException(404, "Session not found")
+        if current.target_url != baseline.target_url:
+            raise HTTPException(400, "Sessions must test the same starting URL")
+        current_bugs = (await db.execute(select(Bug).where(Bug.session_id == session_id))).scalars().all()
+        baseline_bugs = (await db.execute(select(Bug).where(Bug.session_id == baseline_id))).scalars().all()
+    current_by_sig = {_bug_signature(b): b for b in current_bugs}
+    baseline_by_sig = {_bug_signature(b): b for b in baseline_bugs}
+    fixed = [b.title for sig, b in baseline_by_sig.items() if sig not in current_by_sig]
+    new = [b.title for sig, b in current_by_sig.items() if sig not in baseline_by_sig]
+    unchanged = [b.title for sig, b in current_by_sig.items() if sig in baseline_by_sig]
+    return {"baseline_session_id": baseline_id, "current_session_id": session_id, "fixed": fixed, "new": new, "unchanged": unchanged, "summary": f"{len(fixed)} fixed, {len(new)} new, {len(unchanged)} unchanged"}
 
 
 @router.get("/bugs/{bug_id}/screenshot")
