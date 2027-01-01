@@ -1,0 +1,23 @@
+from io import BytesIO
+from types import SimpleNamespace
+from pypdf import PdfReader
+from app.reporting.pdf_report import generate_pdf
+
+
+def test_pdf_report_contains_plain_language_finding_details():
+    session = SimpleNamespace(target_url="https://example.com", status="completed", pages=["https://example.com"], actions_count=2)
+    bug = SimpleNamespace(
+        title="Accessibility: Images must have alternative text", severity="critical", confidence="confirmed",
+        page_url="https://example.com", logs=[{"rule": "image-alt", "nodes": [{"target": ["#hero"]}]}],
+        description="Images must have useful text alternatives.", steps=[], expected="Images should have text alternatives.",
+        actual="The hero image has no alternative text.", screenshot_path=None,
+    )
+    content = generate_pdf(session, [bug])
+    reader = PdfReader(BytesIO(content))
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    assert content.startswith(b"%PDF")
+    assert "Simple website test report" in text
+    assert "A screen reader cannot tell someone what the picture shows." in text
+    assert "What to do next" in text
+    assert "Add a short alt description" in text
+    assert "#hero" not in text

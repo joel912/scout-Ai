@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+<defs>
+ <radialGradient id="water"><stop stop-color="#b8f0ed"/><stop offset=".45" stop-color="#53b8c8"/><stop offset="1" stop-color="#193b63"/></radialGradient>
+ <radialGradient id="glow"><stop stop-color="#e7ffff" stop-opacity=".95"/><stop offset="1" stop-color="#75d8df" stop-opacity="0"/></radialGradient>
+ <linearGradient id="leaf" x2=".8" y2="1"><stop stop-color="#b6d890"/><stop offset="1" stop-color="#467c69"/></linearGradient>
+ <linearGradient id="petal" x2="0" y2="1"><stop stop-color="#fff6ff"/><stop offset="1" stop-color="#b8a7ea"/></linearGradient>
+ <linearGradient id="duck" x2="0" y2="1"><stop stop-color="#fffaf2"/><stop offset="1" stop-color="#d8d9f2"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="24"/></filter>
+ <g id="blossom" fill="url(#petal)" stroke="#eadff7" stroke-width="2">
+  <ellipse cy="-18" rx="11" ry="20"/><ellipse transform="rotate(60)" cy="-18" rx="11" ry="20"/><ellipse transform="rotate(120)" cy="-18" rx="11" ry="20"/><ellipse transform="rotate(180)" cy="-18" rx="11" ry="20"/><ellipse transform="rotate(240)" cy="-18" rx="11" ry="20"/><ellipse transform="rotate(300)" cy="-18" rx="11" ry="20"/><circle r="8" fill="#edcf8b" stroke="none"/>
+ </g>
+ <g id="lily" fill="url(#leaf)" stroke="#d1e6a3" stroke-opacity=".4" stroke-width="3"><path d="M0 0a75 75 0 1 0 75-75L0 0"/><path d="M0 0a75 75 0 0 1 75-75" fill="none" stroke="#355e57" stroke-width="5"/></g>
+ <g id="fish"><path d="M-48 0Q-10-30 35-4Q-5 28-48 0Z" fill="#e8a67a"/><path d="M30-4l27-19-3 24 3 22-27-19" fill="#f4c095"/><path d="M-8-15q10 14 1 28M10-17q9 15 0 29" fill="none" stroke="#f8dfb7" stroke-width="6"/><circle cx="23" cy="-4" r="3" fill="#263d4a"/></g>
+ <g id="duck"><ellipse cx="4" cy="24" rx="75" ry="12" fill="#65c5d0" opacity=".35"/><path d="M-48 4Q-66-37-23-61Q8-80 26-55Q43-35 28-10Q63-11 83 6Q64 45 3 49Q-30 48-48 4Z" fill="url(#duck)" stroke="#fff" stroke-width="5"/><path d="M-53-19Q-80-30-90-16Q-81-2-53-8" fill="#f2ac69"/><circle cx="-27" cy="-42" r="4" fill="#5c5564"/><path d="M4-49Q40-54 57-25Q35-8 2-15Z" fill="#fff" opacity=".55"/></g>
+</defs>
+<rect width="1920" height="1080" fill="url(#water)"/>
+<ellipse cx="980" cy="510" rx="680" ry="420" fill="url(#glow)" opacity=".8"/>
+<g opacity=".32" fill="#bdf6f3" filter="url(#blur)"><ellipse cx="500" cy="240" rx="240" ry="105"/><ellipse cx="1400" cy="380" rx="310" ry="130"/><ellipse cx="820" cy="860" rx="270" ry="100"/></g>
+<g fill="none" stroke="#d5ffff" stroke-opacity=".27"><path d="M220 350Q480 300 730 370T1230 370T1720 300" stroke-width="5"/><path d="M180 720Q480 650 760 720T1280 720T1760 660" stroke-width="4"/><path d="M440 180Q690 220 850 190T1260 190T1540 230" stroke-width="3"/></g>
+<g opacity=".96"><use href="#lily" x="160" y="400" transform="rotate(-20 160 400) scale(1.5)"/><use href="#lily" x="1750" y="690" transform="rotate(25 1750 690) scale(1.4)"/><use href="#lily" x="520" y="850" transform="rotate(40 520 850) scale(.92)"/><use href="#lily" x="1450" y="925" transform="rotate(-10 1450 925) scale(1.18)"/></g>
+<g opacity=".95"><use href="#blossom" x="90" y="120" transform="scale(2.1)"/><use href="#blossom" x="270" y="35" transform="scale(1.45)"/><use href="#blossom" x="760" y="60" transform="scale(1.7)"/><use href="#blossom" x="1110" y="30" transform="scale(1.8)"/><use href="#blossom" x="1660" y="60" transform="scale(2.25)"/><use href="#blossom" x="1865" y="270" transform="scale(1.8)"/><use href="#blossom" x="80" y="840" transform="scale(2.3)"/><use href="#blossom" x="190" y="970" transform="scale(1.6)"/><use href="#blossom" x="670" y="1050" transform="scale(1.7)"/><use href="#blossom" x="1280" y="1040" transform="scale(1.6)"/><use href="#blossom" x="1800" y="920" transform="scale(2.2)"/></g>
+<g><use href="#duck" x="365" y="240" transform="scale(1.05)"/><use href="#duck" x="1250" y="220" transform="scale(.9)"/></g>
+<g opacity=".95"><use href="#fish" x="620" y="360" transform="rotate(-18 620 360) scale(.8)"/><use href="#fish" x="1390" y="610" transform="rotate(12 1390 610) scale(.78)"/><use href="#fish" x="760" y="770" transform="rotate(5 760 770) scale(.55)"/><use href="#fish" x="1050" y="525" transform="rotate(-8 1050 525) scale(.6)"/></g>
+<g fill="none" stroke="#e9ffff" stroke-opacity=".5"><circle cx="1260" cy="320" r="55" stroke-width="3"/><circle cx="1260" cy="320" r="78" stroke-width="2"/><circle cx="680" cy="660" r="42" stroke-width="2"/><circle cx="680" cy="660" r="60" stroke-width="1"/></g>
+</svg>

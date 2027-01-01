@@ -1,0 +1,4 @@
+import type { Bug, TestSession } from '../types';
+const base = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
+async function request<T>(path: string, init?: RequestInit): Promise<T> { const res = await fetch(base + path, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } }); if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.detail || `Request failed (${res.status})`); } return res.json(); }
+export const api = { base, list: () => request<TestSession[]>('/api/sessions'), create: (url: string, max_actions: number) => request<TestSession>('/api/sessions', { method: 'POST', body: JSON.stringify({ url, max_actions }) }), get: (id: string) => request<TestSession>(`/api/sessions/${id}`), command: (id: string, cmd: string) => request(`/api/sessions/${id}/${cmd}`, { method: 'POST' }), bugs: (id: string) => request<Bug[]>(`/api/sessions/${id}/bugs`) };
