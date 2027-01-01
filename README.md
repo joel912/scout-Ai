@@ -13,6 +13,16 @@ Install Docker Desktop, then from the project root run `docker compose up --buil
 3. Start API from `backend/`: `uvicorn app.main:app --reload`.
 4. Frontend: in another terminal `cd frontend`, run `npm install` then `npm run dev`. Open http://localhost:5173.
 
+## One-command local start (Windows)
+
+Install Python 3.12 and Node.js 20 or newer once. Then, from the project folder, run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-scout.ps1
+```
+
+The launcher installs the Python, Playwright Chromium, and frontend dependencies on the first run, starts the API and dashboard locally, and opens Scout at http://127.0.0.1:5173/. Keep the computer on while using it. This local setup does not require Render or a payment card.
+
 ## What works
 
 - Start, pause, resume, stop, and browse stored sessions.
