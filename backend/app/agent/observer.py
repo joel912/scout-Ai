@@ -16,8 +16,14 @@ async def scan_accessibility(page) -> list[dict]:
         if not loaded:
             await page.add_script_tag(path=str(Path(__file__).with_name("axe.min.js")))
         results = await page.evaluate("""async () => {
+          if (document.fonts?.ready) await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 1200))]);
           const report = await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']}});
-          return report.violations.map(v => ({id:v.id, impact:v.impact||'moderate', help:v.help, description:v.description, help_url:v.helpUrl, tags:v.tags, nodes:v.nodes.slice(0,20).map(n=>({target:n.target, summary:n.failureSummary||''}))}));
+          const pack = (v, needs_review=false) => ({id:v.id, impact:v.impact||'moderate', help:v.help, description:v.description, help_url:v.helpUrl, tags:v.tags, needs_review, nodes:v.nodes.slice(0,20).map(n=>({target:n.target, summary:n.failureSummary||''}))});
+          const violations = report.violations.map(v => pack(v));
+          // axe cannot always resolve text over images, gradients, or translucent layers;
+          // those contrast checks are reported as incomplete and need human review.
+          const contrastReview = report.incomplete.filter(v => v.id === 'color-contrast').map(v => pack(v, true));
+          return [...violations, ...contrastReview];
         }""")
         return results[:100]
     except Exception as exc:

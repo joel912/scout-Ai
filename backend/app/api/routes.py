@@ -138,12 +138,17 @@ async def export_pdf_report(session_id: str):
 
 
 @router.websocket("/sessions/{session_id}/events")
-async def session_events(websocket: WebSocket, session_id: str):
+async def session_events(websocket: WebSocket, session_id: str, after: int = 0):
     async with SessionLocal() as db:
         if not await db.get(TestSession, session_id):
             await websocket.close(code=4404); return
     await hub.connect(session_id, websocket)
     try:
+        async with SessionLocal() as db:
+            row = await db.get(TestSession, session_id)
+            replay = [event for event in (row.events or []) if event.get("seq", 0) > after] if row else []
+        for event in replay:
+            await websocket.send_json(event)
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:

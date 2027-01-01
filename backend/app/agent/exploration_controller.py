@@ -43,12 +43,14 @@ def ignored_request(url: str, failure: str | None = None) -> bool:
 
 async def _emit(session_id: str, event: dict) -> None:
     event["timestamp"] = datetime.now(timezone.utc).isoformat()
-    await hub.publish(session_id, event)
     async with SessionLocal() as db:
         row = await db.get(TestSession, session_id)
         if row:
-            row.events = (row.events or [])[-199:] + [event]
+            events = row.events or []
+            event["seq"] = (events[-1].get("seq", len(events)) if events else 0) + 1
+            row.events = (events + [event])[-500:]
             await db.commit()
+    await hub.publish(session_id, event)
 
 
 async def _bug(session_id: str, title: str, description: str, severity: str, page, logs: list, steps: list, expected: str, actual: str, confidence: str = "confirmed", highlight_selectors: list[str] | None = None) -> None:
@@ -96,6 +98,8 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
     console_logs: list[dict] = []
     failed_requests: list[dict] = []
     responses: list[dict] = []
+    processed_response_count = 0
+    processed_failure_count = 0
     memory = AgentMemory()
     async def status(value: str) -> None:
         async with SessionLocal() as db:
@@ -161,7 +165,9 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                     nodes = violation.get("nodes", [])
                     selectors = [", ".join(node.get("target", [])) for node in nodes]
                     description = f"{violation.get('description','')} Rule: {violation['id']}. Affected element selectors: {', '.join(selectors[:8]) or 'not provided'}."
-                    await _bug(session_id, f"Accessibility: {violation.get('help') or violation['id']}", description, impact_severity.get(violation.get("impact"), "medium"), page, [{"source": "axe-core", "rule": violation["id"], "impact": violation.get("impact"), "tags": violation.get("tags"), "help_url": violation.get("help_url"), "nodes": nodes}], memory.steps[-5:], f"The page should satisfy accessibility rule {violation['id']}.", f"axe-core reported {len(nodes)} affected element(s): {', '.join(selectors[:8]) or 'details unavailable'}.", "confirmed", highlight_selectors=selectors[:5])
+                    needs_review = bool(violation.get("needs_review"))
+                    actual = f"axe-core flagged {len(nodes)} affected element(s) for review: {', '.join(selectors[:8]) or 'details unavailable'}." if needs_review else f"axe-core reported {len(nodes)} affected element(s): {', '.join(selectors[:8]) or 'details unavailable'}."
+                    await _bug(session_id, f"Accessibility: {violation.get('help') or violation['id']}", description, impact_severity.get(violation.get("impact"), "medium"), page, [{"source": "axe-core", "rule": violation["id"], "impact": violation.get("impact"), "tags": violation.get("tags"), "help_url": violation.get("help_url"), "nodes": nodes, "needs_review": needs_review}], memory.steps[-5:], f"The page should satisfy accessibility rule {violation['id']}.", actual, "potential" if needs_review else "confirmed", highlight_selectors=selectors[:5])
                 for image in observation.get("broken_images", []):
                     await _bug(session_id, "Broken image resource", f"Image failed to load: {image['src']}", "low", page, failed_requests[-10:], memory.steps[-5:], "The image should load successfully.", f"Image has zero natural width: {image['src']}", "potential")
                 selected, decision = await decide(observation, memory)
@@ -202,7 +208,8 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                     except Exception:
                         await _bug(session_id, "Navigation redirected to a blocked destination", "A page interaction attempted to navigate outside the permitted public URL space.", "high", page, responses[-10:], memory.steps[-5:], "Navigation stays on a public destination.", page.url)
                         break
-                new_errors = responses[-5:]
+                new_errors = responses[processed_response_count:]
+                processed_response_count = len(responses)
                 for item in new_errors:
                     if item["status"] >= 500:
                         await _bug(session_id, f"Server returned HTTP {item['status']}", "A page resource returned a server error during exploration.", "high", page, [item], memory.steps[-5:], "The requested resource should load successfully.", f"HTTP {item['status']} for {item['url']}")
@@ -212,12 +219,18 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                     if "favicon" not in log["text"].lower() and "ERR_BLOCKED_BY_CLIENT" not in log["text"]:
                         await _bug(session_id, "JavaScript console error", log["text"], "medium", page, [log], memory.steps[-5:], "The page should run without uncaught JavaScript errors.", log["text"], "potential")
                 console_logs.clear()
-                for request in failed_requests[-2:]:
+                new_failed_requests = failed_requests[processed_failure_count:]
+                processed_failure_count = len(failed_requests)
+                for request in new_failed_requests:
                     if ignored_request(request["url"], request.get("failure")):
                         continue
                     await _bug(session_id, f"Failed network request: {request['url'][:100]}", str(request.get("failure") or "The request failed."), "medium", page, [request], memory.steps[-5:], "The resource request should complete.", f"Request failed for {request['url']}", "potential")
                 if len(failed_requests) > 100:
                     del failed_requests[:-40]
+                    processed_failure_count = len(failed_requests)
+                if len(responses) > 200:
+                    del responses[:-80]
+                    processed_response_count = len(responses)
             await browser.close()
         await status("stopped" if control.stop.is_set() else "completed")
     except Exception as exc:
