@@ -1,5 +1,19 @@
 # Scout — Autonomous AI Web Testing Agent
 
+Scout is a helper that visits a website like a person would and looks for things that may be broken or hard to use. You give it a public website address. Scout explores the site, checks accessibility, saves screenshots of possible issues, and explains what it found in a report.
+
+You do not need to write test scripts. Scout is an early-stage project, so review its findings before treating them as confirmed bugs.
+
+### What Scout looks like
+
+![Scout home screen](docs/images/scout-home.png)
+
+### Start a check
+
+![Scout website check form](docs/images/scout-start-test.png)
+
+Enter a public website you own or have permission to test, choose a check size, and select **Run agent**. When Scout finishes, open **Bug reports** to review its findings and screenshots.
+
 ## Run Scout on your computer
 
 This starts both the Scout dashboard and browser-testing backend on your computer. It does not need a cloud backend or a payment card. You need Git, Python 3.12, and Node.js 20 or newer installed.
