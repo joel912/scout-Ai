@@ -14,7 +14,7 @@ from app.agent.verifier import verify_action
 from app.core.config import settings
 from app.database.db import SessionLocal
 from app.models.models import Bug, SessionSnapshot, TestSession
-from app.services.url_policy import validate_public_url
+from app.services.url_policy import same_site, validate_public_url
 from app.websocket.hub import hub
 
 
@@ -135,6 +135,9 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                     break
                 await control.pause.wait()
                 observation = await observe(page)
+                # Keep this run scoped to the hostname the user supplied. Public
+                # links are not automatically in-scope just because they are safe.
+                observation["elements"] = [e for e in observation["elements"] if not e.get("href") or same_site(target_url, e["href"])]
                 state_id = memory.record_page(observation["url"], observation.get("title", ""), observation.get("elements", []))
                 folder = Path("artifacts") / session_id
                 folder.mkdir(parents=True, exist_ok=True)
@@ -185,6 +188,8 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                     popup = new_pages[-1]
                     try:
                         await validate_public_url(popup.url)
+                        if not same_site(target_url, popup.url):
+                            raise ValueError("Opened page is outside the starting website")
                         page = popup
                         await _emit(session_id, {"type": "activity", "message": f"Following newly opened page: {page.url}"})
                     except Exception as exc:
@@ -204,10 +209,13 @@ async def run_session(session_id: str, target_url: str, max_actions: int) -> Non
                         await db.commit()
                 await _emit(session_id, {"type": "action", "action": selected["action"], "target": selected.get("text") or selected["tag"], "url": page.url, "success": action_ok, "error": error_text, "verification": verification["result"]})
                 if not action_ok:
-                    await _bug(session_id, "Interactive element did not respond", f"The {selected['action']} operation failed: {error_text}", "medium", page, console_logs + failed_requests, memory.steps[-5:], "The visible control should accept the selected interaction.", "Playwright could not complete the interaction.", "potential")
+                    target_name = selected.get("text") or selected.get("label") or selected.get("tag", "control")
+                    await _bug(session_id, f"Interactive element did not respond: {target_name}", f"Scout could not {selected['action']} the control '{target_name}'. Browser detail: {error_text}", "medium", page, console_logs + failed_requests, memory.steps[-5:], "The visible control should accept the selected interaction.", error_text or "Playwright could not complete the interaction.", "potential")
                 if page.url != before["url"]:
                     try:
                         await validate_public_url(page.url)
+                        if not same_site(target_url, page.url):
+                            raise ValueError("Navigation left the starting website")
                     except Exception:
                         await _bug(session_id, "Navigation redirected to a blocked destination", "A page interaction attempted to navigate outside the permitted public URL space.", "high", page, responses[-10:], memory.steps[-5:], "Navigation stays on a public destination.", page.url)
                         break

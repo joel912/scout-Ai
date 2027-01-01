@@ -1,7 +1,7 @@
 from io import BytesIO
 from types import SimpleNamespace
 from pypdf import PdfReader
-from app.reporting.pdf_report import generate_pdf
+from app.reporting.pdf_report import _steps, generate_pdf
 
 
 def test_pdf_report_contains_plain_language_finding_details():
@@ -21,3 +21,9 @@ def test_pdf_report_contains_plain_language_finding_details():
     assert "What to do next" in text
     assert "Add a short alt description" in text
     assert "#hero" not in text
+
+
+def test_report_does_not_claim_every_screenshot_has_a_red_outline():
+    bug = SimpleNamespace(page_url="https://example.com", logs=[{"url": "https://example.com/app.js", "status": 404}], screenshot_path="/not-used.png")
+    assert "red outline" not in " ".join(_steps(bug)).lower()
+    assert "Compare the attached screenshot" in _steps(bug)[1]

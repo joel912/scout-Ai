@@ -11,6 +11,10 @@ RULE_GUIDANCE = {
     "page-has-heading-one": ("Page needs a main heading", "The page has no main heading to tell people what the page is about.", "Add one clear main heading near the top of the page."),
     "html-has-lang": ("Page needs a language setting", "The page does not tell assistive technology which language to use.", "Set the page language on the opening html tag, for example lang='en'."),
     "landmark-one-main": ("Page needs a main content section", "The page does not clearly mark its main content area.", "Wrap the main page content in one main element."),
+    "frame-title": ("Embedded content needs a title", "A frame does not have a title, so people using assistive technology may not know what it contains.", "Add a short title to the frame that describes its content."),
+    "landmark-unique": ("Page sections need different names", "Two page sections have the same accessible name, which can make it harder to tell them apart.", "Give each named section a clear, distinct label."),
+    "link-in-text-block": ("Link needs a visual cue", "A link inside a paragraph may be identified by color alone, which can make it hard to spot.", "Add an underline or another visual cue so links are clear without relying on color."),
+    "tabindex": ("Keyboard tab order needs fixing", "A control has a custom tab order. This can move keyboard focus in a confusing order.", "Remove positive tabindex values and use the natural page order."),
 }
 
 
@@ -25,20 +29,24 @@ def beginner_details(bug) -> dict[str, str]:
         title, explanation, fix = RULE_GUIDANCE[rule]
     elif bug.title.startswith("Failed network request"):
         title = "A page resource did not load"
-        explanation = "The browser could not load one of the page's files. Some page content or behavior may be affected."
+        request = next((x for x in logs if isinstance(x, dict) and x.get("url")), {})
+        explanation = f"The browser could not load {request.get('url', 'a page resource')}. {request.get('failure') or 'Some page content or behavior may be affected.'}"
         fix = "Open the page in a normal browser and check whether anything is missing. A blocked analytics request can usually be ignored."
     elif "http " in bug.title.lower():
         title = "A page request returned an error"
-        explanation = "The website or one of its files returned an error instead of loading normally."
+        request = next((x for x in logs if isinstance(x, dict) and x.get("url")), {})
+        status = request.get("status") or next((part for part in bug.title.split() if part.isdigit()), "an HTTP error")
+        explanation = f"Request to {request.get('url', bug.page_url)} returned HTTP {status}. This may affect the page if the resource is required."
         fix = "Open the page again and check the failing address. If it is part of the site, ask a developer to fix that request."
     elif "console error" in bug.title.lower():
         title = "The page reported a browser error"
-        explanation = "The page reported an error while Scout was using it. Some behavior may not work as expected."
+        message = next((x.get("text") for x in logs if isinstance(x, dict) and x.get("text")), bug.description)
+        explanation = f"The browser reported: {message}"
         fix = "Ask a developer to check the browser console for this page and confirm whether the error affects visitors."
     elif "did not respond" in bug.title.lower():
-        title = "A control did not respond"
-        explanation = "Scout could not complete an interaction with this control. It may be unavailable or behaving unexpectedly."
-        fix = "Try the control manually. If it also fails for you, ask a developer to check it."
+        title = bug.title.removeprefix("Interactive element did not respond: ") or "A control did not respond"
+        explanation = bug.description or "Scout could not complete an interaction with this control."
+        fix = "Try this control manually. If it also fails for you, ask a developer to check it."
     else:
         title = bug.title.removeprefix("Accessibility: ")
         explanation = bug.description or "Scout noticed something unexpected while checking this page."

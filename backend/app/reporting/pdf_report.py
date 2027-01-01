@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 from reportlab.lib import colors
@@ -35,12 +36,30 @@ def _plain_explanation(bug) -> str:
 
 
 def _steps(bug) -> list[str]:
-    return [f"Open {bug.page_url}.", "Use the red outline in the screenshot to find the item Scout checked."]
+    steps = [f"Open {bug.page_url}."]
+    has_marked_nodes = any(isinstance(log, dict) and log.get("source") == "axe-core" and log.get("nodes") for log in (bug.logs or []))
+    if has_marked_nodes:
+        steps.append("Check the affected item shown in the attached screenshot.")
+    elif bug.screenshot_path:
+        steps.append("Compare the attached screenshot with the page to see what Scout observed.")
+    else:
+        steps.append("Review the details below; Scout could not capture a screenshot for this finding.")
+    return steps
+
+
+def _small_jpeg(path: Path) -> BytesIO:
+    from PIL import Image as PILImage
+    output = BytesIO()
+    with PILImage.open(path) as image:
+        image.thumbnail((1500, 1500), PILImage.Resampling.LANCZOS)
+        if image.mode != "RGB":
+            image = image.convert("RGB")
+        image.save(output, format="JPEG", quality=76, optimize=True, progressive=True)
+    output.seek(0)
+    return output
 
 
 def generate_pdf(session, bugs: list) -> bytes:
-    from io import BytesIO
-
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=letter, rightMargin=0.62*inch, leftMargin=0.62*inch, topMargin=0.62*inch, bottomMargin=0.62*inch, title="Website testing report", author="Scout")
     styles = getSampleStyleSheet()
@@ -77,7 +96,7 @@ def generate_pdf(session, bugs: list) -> bytes:
         image_path = Path(bug.screenshot_path).resolve() if bug.screenshot_path else None
         root = Path("artifacts").resolve()
         if image_path and root in image_path.parents and image_path.is_file():
-            block += [_p("Screenshot", styles["Label"]), Image(str(image_path), width=6.55*inch, height=3.15*inch, kind="proportional")]
+            block += [_p("Screenshot", styles["Label"]), Image(_small_jpeg(image_path), width=6.55*inch, height=3.15*inch, kind="proportional")]
         else:
             block.append(_p("Screenshot was not available for this finding.", styles["Small"]))
         story.append(KeepTogether(block))
